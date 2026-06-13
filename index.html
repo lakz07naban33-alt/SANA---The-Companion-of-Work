@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>SANA — Smart AI Networked Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sana-blue: #4ec9ff;
+    --sana-blue-dim: #1a5d80;
+    --sana-green: #34ff8a;
+    --sana-grey: #444a55;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: #000;
+    color: var(--sana-blue);
+    font-family: 'Orbitron', sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  #title {
+    position: fixed;
+    top: 28px; left: 0; right: 0;
+    text-align: center;
+    font-size: 38px;
+    letter-spacing: 14px;
+    font-weight: 800;
+    color: var(--sana-blue);
+    text-shadow: 0 0 18px rgba(78,201,255,0.7), 0 0 40px rgba(78,201,255,0.35);
+    z-index: 5;
+  }
+  #subtitle {
+    position: fixed;
+    top: 76px; left: 0; right: 0;
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: rgba(78,201,255,0.55);
+    z-index: 5;
+  }
+  #status {
+    position: fixed;
+    top: 110px; left: 0; right: 0;
+    text-align: center;
+    font-size: 12px;
+    letter-spacing: 4px;
+    color: rgba(255,255,255,0.5);
+    z-index: 5;
+  }
+  #canvas-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+  #transcript, #reply {
+    position: fixed;
+    left: 0; right: 0;
+    text-align: center;
+    z-index: 5;
+    padding: 0 60px;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  #transcript {
+    bottom: 160px;
+    font-size: 16px;
+    color: rgba(255,255,255,0.55);
+    letter-spacing: 2px;
+    min-height: 24px;
+  }
+  #reply {
+    bottom: 70px;
+    font-size: 22px;
+    color: var(--sana-blue);
+    text-shadow: 0 0 12px rgba(78,201,255,0.5);
+    letter-spacing: 1px;
+    min-height: 30px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  #connDot {
+    position: fixed;
+    top: 24px; right: 28px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #444;
+    box-shadow: 0 0 8px #444;
+    z-index: 6;
+  }
+  #connDot.ok { background: var(--sana-green); box-shadow: 0 0 10px var(--sana-green); }
+  #connDot.bad { background: #ff4e4e; box-shadow: 0 0 10px #ff4e4e; }
+  #hint {
+    position: fixed;
+    bottom: 22px; left: 0; right: 0;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 5px;
+    color: rgba(78,201,255,0.35);
+    z-index: 5;
+  }
+  /* Text input bar */
+  #input-bar {
+    position: fixed;
+    bottom: 50px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px;
+    z-index: 10;
+    width: min(600px, 85vw);
+  }
+  #input-bar input {
+    flex: 1;
+    background: rgba(10, 20, 35, 0.85);
+    border: 1px solid rgba(78,201,255,0.35);
+    border-radius: 24px;
+    padding: 10px 20px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #d0ecff;
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  #input-bar input::placeholder { color: rgba(78,201,255,0.35); }
+  #input-bar input:focus {
+    border-color: var(--sana-blue);
+    box-shadow: 0 0 14px rgba(78,201,255,0.25);
+  }
+  #input-bar button {
+    background: rgba(78,201,255,0.15);
+    border: 1px solid rgba(78,201,255,0.4);
+    border-radius: 50%;
+    width: 38px; height: 38px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+  #input-bar button:hover {
+    background: rgba(78,201,255,0.3);
+    box-shadow: 0 0 12px rgba(78,201,255,0.35);
+  }
+  #input-bar button svg { width: 18px; height: 18px; fill: var(--sana-blue); }
+</style>
+</head>
+<body>
+
+<div id="title">SANA</div>
+<div id="subtitle">SMART · AI · NETWORKED · ASSISTANT</div>
+<div id="status" data-testid="sana-status">IDLE</div>
+<div id="connDot" data-testid="sana-conn"></div>
+
+<div id="canvas-wrap"></div>
+
+<div id="transcript" data-testid="sana-transcript"></div>
+<div id="reply" data-testid="sana-reply">Initialising…</div>
+
+<div id="input-bar">
+  <input type="text" id="cmdInput" placeholder="Type a command..." autocomplete="off" />
+  <button id="cmdSend" title="Send">
+    <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+  </button>
+</div>
+<div id="hint">SAY "HEY SANA" OR TYPE A COMMAND</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- Scene ----------
+const wrap = document.getElementById('canvas-wrap');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.z = 6;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+wrap.appendChild(renderer.domElement);
+
+// ---------- Sphere of dots (fibonacci) ----------
+const DOT_COUNT = 1400;
+const RADIUS = 2.0;
+const positions = new Float32Array(DOT_COUNT * 3);
+const basePositions = new Float32Array(DOT_COUNT * 3);
+const phi = Math.PI * (Math.sqrt(5) - 1);
+for (let i = 0; i < DOT_COUNT; i++) {
+  const y = 1 - (i / (DOT_COUNT - 1)) * 2;
+  const r = Math.sqrt(1 - y*y);
+  const theta = phi * i;
+  const x = Math.cos(theta) * r;
+  const z = Math.sin(theta) * r;
+  basePositions[i*3]   = x * RADIUS;
+  basePositions[i*3+1] = y * RADIUS;
+  basePositions[i*3+2] = z * RADIUS;
+  positions[i*3]   = basePositions[i*3];
+  positions[i*3+1] = basePositions[i*3+1];
+  positions[i*3+2] = basePositions[i*3+2];
+}
+
+const geom = new THREE.BufferGeometry();
+geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+// Circular soft sprite for each dot
+function makeDotTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32,32,0,32,32,32);
+  grd.addColorStop(0.0, 'rgba(180,230,255,1)');
+  grd.addColorStop(0.4, 'rgba(78,201,255,0.9)');
+  grd.addColorStop(1.0, 'rgba(78,201,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0,0,64,64);
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+}
+
+const dotMat = new THREE.PointsMaterial({
+  size: 0.07,
+  map: makeDotTexture(),
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  color: 0x4ec9ff,
+});
+const points = new THREE.Points(geom, dotMat);
+scene.add(points);
+
+// Inner glow sphere
+const glow = new THREE.Mesh(
+  new THREE.SphereGeometry(1.55, 32, 32),
+  new THREE.MeshBasicMaterial({
+    color: 0x0a2a3d,
+    transparent: true,
+    opacity: 0.35,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  })
+);
+scene.add(glow);
+
+// Outer ring (status)
+const ringGeom = new THREE.RingGeometry(2.55, 2.62, 256);
+const ringMat = new THREE.MeshBasicMaterial({
+  color: 0x4ec9ff,
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.35,
+});
+const ring = new THREE.Mesh(ringGeom, ringMat);
+ring.rotation.x = Math.PI / 2;
+scene.add(ring);
+
+// Second thinner ring rotating opposite
+const ring2Geom = new THREE.RingGeometry(2.78, 2.80, 256);
+const ring2Mat = new THREE.MeshBasicMaterial({
+  color: 0x4ec9ff,
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.18,
+});
+const ring2 = new THREE.Mesh(ring2Geom, ring2Mat);
+scene.add(ring2);
+
+// Light (for any future meshes)
+scene.add(new THREE.AmbientLight(0xffffff, 0.2));
+
+// ---------- State ----------
+let state = 'idle';  // idle | listening | thinking | speaking
+const stateEl = document.getElementById('status');
+const transcriptEl = document.getElementById('transcript');
+const replyEl = document.getElementById('reply');
+const connDot = document.getElementById('connDot');
+
+function setState(s) {
+  state = s;
+  stateEl.textContent = s.toUpperCase();
+  if (s === 'idle') {
+    ringMat.color.setHex(0x4a5a66);
+    ring2Mat.color.setHex(0x4a5a66);
+    dotMat.color.setHex(0x4ec9ff);
+  } else if (s === 'listening') {
+    ringMat.color.setHex(0x4ec9ff);
+    ring2Mat.color.setHex(0x4ec9ff);
+    dotMat.color.setHex(0x88dfff);
+  } else if (s === 'thinking') {
+    ringMat.color.setHex(0xffd24e);
+    ring2Mat.color.setHex(0xffd24e);
+    dotMat.color.setHex(0x88dfff);
+  } else if (s === 'speaking') {
+    ringMat.color.setHex(0x34ff8a);
+    ring2Mat.color.setHex(0x34ff8a);
+    dotMat.color.setHex(0x9effc6);
+  }
+}
+setState('idle');
+
+// ---------- Animation ----------
+const clock = new THREE.Clock();
+
+function animate() {
+  const t = clock.getElapsedTime();
+  const dt = clock.getDelta();
+
+  // base rotation speeds
+  let rotY = 0.0015;
+  let pulseAmp = 0.0;
+  let pulseFreq = 1.0;
+
+  if (state === 'listening') {
+    rotY = 0.012;
+    pulseAmp = 0.015;
+    pulseFreq = 3.0;
+  } else if (state === 'thinking') {
+    rotY = 0.05;
+    pulseAmp = 0.005;
+  } else if (state === 'speaking') {
+    rotY = 0.006;
+    pulseAmp = 0.06;
+    pulseFreq = 6.0;
+  } else {
+    rotY = 0.0015;
+    pulseAmp = 0.008;
+    pulseFreq = 0.8;
+  }
+
+  points.rotation.y += rotY;
+  points.rotation.x = Math.sin(t * 0.2) * 0.12;
+
+  // Expand/contract dots radially
+  const scale = 1.0 + Math.sin(t * pulseFreq) * pulseAmp;
+  const posAttr = geom.getAttribute('position');
+  for (let i = 0; i < DOT_COUNT; i++) {
+    const idx = i*3;
+    posAttr.array[idx]   = basePositions[idx]   * scale;
+    posAttr.array[idx+1] = basePositions[idx+1] * scale;
+    posAttr.array[idx+2] = basePositions[idx+2] * scale;
+  }
+  posAttr.needsUpdate = true;
+
+  // Rings
+  ring.rotation.z += 0.005;
+  ring2.rotation.z -= 0.0035;
+  ring2.rotation.x = Math.PI / 2 + Math.sin(t * 0.3) * 0.1;
+
+  const ringPulse = 1 + Math.sin(t * (state === 'listening' ? 4 : state === 'speaking' ? 6 : 1.2)) * 0.04;
+  ring.scale.set(ringPulse, ringPulse, 1);
+
+  glow.scale.set(scale * 1.02, scale * 1.02, scale * 1.02);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- WebSocket bridge ----------
+const WS_URL = 'ws://localhost:8765';
+let ws = null;
+let reconnectTimer = null;
+
+function connect() {
+  try {
+    ws = new WebSocket(WS_URL);
+  } catch (e) {
+    connDot.className = 'bad';
+    scheduleReconnect();
+    return;
+  }
+  ws.onopen = () => {
+    connDot.className = 'ok';
+    replyEl.textContent = 'Online. Say "Hey SANA" to begin.';
+  };
+  ws.onclose = () => {
+    connDot.className = 'bad';
+    scheduleReconnect();
+  };
+  ws.onerror = () => {
+    connDot.className = 'bad';
+  };
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    if (msg.type === 'state') setState(msg.state);
+    else if (msg.type === 'transcript') transcriptEl.textContent = msg.text;
+    else if (msg.type === 'command') transcriptEl.textContent = '“ ' + msg.text + ' ”';
+    else if (msg.type === 'reply') replyEl.textContent = msg.text;
+  };
+}
+function scheduleReconnect() {
+  if (reconnectTimer) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect();
+  }, 1500);
+}
+connect();
+
+// ---------- Text input ----------
+const cmdInput = document.getElementById('cmdInput');
+const cmdSend  = document.getElementById('cmdSend');
+
+function sendTextCommand() {
+  const text = cmdInput.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'command', text }));
+  transcriptEl.textContent = '"' + text + '"';
+  cmdInput.value = '';
+}
+cmdSend.addEventListener('click', sendTextCommand);
+cmdInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendTextCommand();
+});
+</script>
+</body>
+</html>
